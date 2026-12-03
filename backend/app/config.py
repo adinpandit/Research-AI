@@ -11,11 +11,16 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
 
-    API_PREFIX: str = "/api"
+    API_V1_PREFIX: str = "/api/v1"
 
     LOG_LEVEL: str = "INFO"
 
     OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = "gpt-4.1-mini"
+    OPENAI_TEMPERATURE: float = 0.2
+    OPENAI_MAX_OUTPUT_TOKENS: int = 3000
+    OPENAI_TIMEOUT: int = 60
+
     TAVILY_API_KEY: str = ""
 
     POSTGRES_USER: str = "researchai"

@@ -4,15 +4,17 @@ from uuid import uuid4
 import pytest
 
 from app.db.connection import create_db_pool
+
 from app.services.users import (
     create_user,
     get_user_by_email,
-    get_user_by_id
+    get_user_by_id,
 )
+
 from app.services.research_jobs import (
     create_research_job,
     get_research_job,
-    get_user_research_jobs
+    get_user_research_jobs,
 )
 
 
@@ -20,79 +22,196 @@ from app.services.research_jobs import (
 def pool():
 
     db_pool = create_db_pool()
+
     db_pool.open(wait=True)
 
-    yield db_pool
+    try:
+        yield db_pool
 
-    db_pool.close()
+    finally:
+        db_pool.close()
 
 
 def test_create_user(pool):
 
     email = f"{uuid4()}@example.com"
 
-    user = create_user(pool, email)
+    user = create_user(
+        pool=pool,
+        email=email,
+    )
 
     assert user is not None
-    assert user["email"] == email
     assert user["id"] is not None
+    assert user["email"] == email
+    assert user["created_at"] is not None
+    assert user["updated_at"] is not None
 
 
 def test_get_user_by_email(pool):
 
     email = f"{uuid4()}@example.com"
 
-    created_user = create_user(pool, email)
+    created_user = create_user(
+        pool=pool,
+        email=email,
+    )
 
-    user = get_user_by_email(pool, email)
+    user = get_user_by_email(
+        pool=pool,
+        email=email,
+    )
 
     assert user is not None
     assert user["id"] == created_user["id"]
+    assert user["email"] == email
+
+
+def test_get_user_by_id(pool):
+
+    email = f"{uuid4()}@example.com"
+
+    created_user = create_user(
+        pool=pool,
+        email=email,
+    )
+
+    user = get_user_by_id(
+        pool=pool,
+        user_id=created_user["id"],
+    )
+
+    assert user is not None
+    assert user["id"] == created_user["id"]
+    assert user["email"] == email
+
+
+def test_get_user_by_email_not_found(pool):
+
+    user = get_user_by_email(
+        pool=pool,
+        email=f"{uuid4()}@example.com",
+    )
+
+    assert user is None
 
 
 def test_create_research_job(pool):
 
     email = f"{uuid4()}@example.com"
 
-    user = create_user(pool, email)
+    user = create_user(
+        pool=pool,
+        email=email,
+    )
 
     job = create_research_job(
         pool=pool,
         user_id=user["id"],
         query="Research autonomous AI agents",
         depth=3,
-        max_sources=15
+        max_sources=15,
     )
 
     assert job is not None
+    assert job["id"] is not None
+    assert job["user_id"] == user["id"]
     assert job["query"] == "Research autonomous AI agents"
     assert job["status"] == "pending"
     assert job["depth"] == 3
+    assert job["max_sources"] == 15
+    assert job["iteration"] == 0
+    assert job["created_at"] is not None
+
+
+def test_create_research_job_default_values(pool):
+
+    email = f"{uuid4()}@example.com"
+
+    user = create_user(
+        pool=pool,
+        email=email,
+    )
+
+    job = create_research_job(
+        pool=pool,
+        user_id=user["id"],
+        query="Research multi-agent systems",
+    )
+
+    assert job["status"] == "pending"
+    assert job["depth"] == 2
+    assert job["max_sources"] == 10
+    assert job["iteration"] == 0
 
 
 def test_get_research_job(pool):
 
     email = f"{uuid4()}@example.com"
 
-    user = create_user(pool, email)
+    user = create_user(
+        pool=pool,
+        email=email,
+    )
 
     created_job = create_research_job(
         pool=pool,
         user_id=user["id"],
-        query="Research multi-agent systems"
+        query="Research multi-agent systems",
     )
 
     job = get_research_job(
-        pool,
-        created_job["id"]
+        pool=pool,
+        job_id=created_job["id"],
     )
 
     assert job is not None
     assert job["id"] == created_job["id"]
+    assert job["user_id"] == user["id"]
+    assert job["query"] == "Research multi-agent systems"
 
-    user_jobs = get_user_research_jobs(
-        pool,
-        user["id"]
+
+def test_get_user_research_jobs(pool):
+
+    email = f"{uuid4()}@example.com"
+
+    user = create_user(
+        pool=pool,
+        email=email,
     )
 
-    assert len(user_jobs) >= 1
+    create_research_job(
+        pool=pool,
+        user_id=user["id"],
+        query="Research AI agents",
+    )
+
+    create_research_job(
+        pool=pool,
+        user_id=user["id"],
+        query="Research RAG architectures",
+    )
+
+    jobs = get_user_research_jobs(
+        pool=pool,
+        user_id=user["id"],
+    )
+
+    assert len(jobs) == 2
+
+    queries = {job["query"] for job in jobs}
+
+    assert queries == {
+        "Research AI agents",
+        "Research RAG architectures",
+    }
+
+
+def test_get_research_job_not_found(pool):
+
+    job = get_research_job(
+        pool=pool,
+        job_id=uuid4(),
+    )
+
+    assert job is None
