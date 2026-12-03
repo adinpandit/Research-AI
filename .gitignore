@@ -9,8 +9,14 @@ htmlcov/
 .env.*
 !.env.example
 
-requirements-lock.txt
+requirements.txt
 
 .DS_Store
 .idea/
 .vscode/
+docs/
+
+.mypy_cache/
+.ruff_cache/
+
+*.log

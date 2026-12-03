@@ -4,39 +4,45 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
-client = TestClient(app)
-
-
 def test_root_endpoint():
 
-    response = client.get("/")
+    with TestClient(app) as client:
 
-    assert response.status_code == 200
+        response = client.get("/")
 
-    data = response.json()
+        assert response.status_code == 200
 
-    assert data["message"] == "Welcome to Research AI"
+        assert response.json()["message"] == "Welcome to Research AI"
 
 
 def test_health_endpoint():
 
-    response = client.get("/api/v1/health/")
+    with TestClient(app) as client:
 
-    assert response.status_code == 200
+        response = client.get("/api/health/")
 
-    data = response.json()
+        assert response.status_code == 200
 
-    assert data["status"] == "healthy"
-    assert data["application"] == "Research AI"
+        assert response.json()["status"] == "healthy"
 
 
 def test_readiness_endpoint():
 
-    response = client.get("/api/v1/health/ready")
+    with TestClient(app) as client:
 
-    assert response.status_code == 200
+        response = client.get("api/health/ready")
 
-    data = response.json()
+        assert response.status_code == 200
 
-    assert data["status"] == "ready"
-    assert data["checks"]["application"] == "available"
+        data = response.json()
+
+        assert data["status"] == "ready"
+
+
+def test_health_service_name():
+
+    with TestClient(app) as client:
+
+        response = client.get("api/health/")
+
+        assert response.json()["service"] == "Research AI"
