@@ -67,7 +67,7 @@ class OpenAIService:
         self,
         query: str,
         depth: int
-    ) -> tuple[ResearchBrief, dict]:
+    ) -> dict:
 
         prompt = build_research_prompt(
             query=query,
@@ -131,7 +131,8 @@ class OpenAIService:
 
         usage = response.usage
 
-        token_usage = {
+        return {
+            "brief": brief,
             "input_tokens": (
                 usage.input_tokens if usage else None
             ),
@@ -140,10 +141,8 @@ class OpenAIService:
             ),
             "total_tokens": (
                 usage.total_tokens if usage else None
-            )
+            ),
         }
-
-        return brief, token_usage
 
     async def close(self):
 

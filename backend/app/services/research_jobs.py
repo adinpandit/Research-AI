@@ -1,7 +1,5 @@
 from uuid import UUID
-
 from psycopg_pool import ConnectionPool
-
 
 def create_research_job(
     pool: ConnectionPool,
@@ -78,3 +76,44 @@ def get_user_research_jobs(
             )
 
             return cur.fetchall()
+
+
+def update_research_job_status(
+    pool: ConnectionPool,
+    job_id,
+    status: str,
+):
+
+    allowed_statuses = {
+        "pending",
+        "running",
+        "completed",
+        "failed",
+    }
+
+    if status not in allowed_statuses:
+
+        raise ValueError(
+            f"Invalid research job status: {status}"
+        )
+
+    with pool.connection() as conn:
+
+        with conn.cursor() as cur:
+
+            cur.execute(
+                """
+                UPDATE research_jobs
+                SET
+                    status = %s,
+                    updated_at = NOW()
+                WHERE id = %s
+                RETURNING *
+                """,
+                (
+                    status,
+                    job_id,
+                ),
+            )
+
+            return cur.fetchone()

@@ -17,6 +17,12 @@ from app.services.research_jobs import (
     get_user_research_jobs,
 )
 
+from app.services.research_jobs import (
+    create_research_job,
+    get_research_job,
+    get_user_research_jobs,
+    update_research_job_status,
+)
 
 @pytest.fixture
 def pool():
@@ -215,3 +221,30 @@ def test_get_research_job_not_found(pool):
     )
 
     assert job is None
+
+def test_update_research_job_status(pool):
+
+    email = f"{uuid4()}@example.com"
+
+    user = create_user(
+        pool,
+        email,
+    )
+
+    job = create_research_job(
+        pool=pool,
+        user_id=user["id"],
+        query="Research autonomous AI agents",
+    )
+
+    updated_job = update_research_job_status(
+        pool,
+        job["id"],
+        "running",
+    )
+
+    assert updated_job is not None
+
+    assert updated_job["status"] == "running"
+
+    assert updated_job["id"] == job["id"]

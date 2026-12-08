@@ -1,21 +1,18 @@
-from fastapi import HTTPException, Request
+from fastapi import Request, HTTPException, status
 
-from app.services.research import ResearchService
+def get_research_service(request: Request):
 
-
-def get_research_service(request: Request) -> ResearchService:
-
-    service = getattr(
+    research_service = getattr(
         request.app.state,
         "research_service",
-        None
+        None,
     )
 
-    if service is None:
+    if research_service is None:
 
         raise HTTPException(
-            status_code=503,
-            detail="LLM service is not configured."
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Research service is not configured.",
         )
 
-    return service
+    return research_service
