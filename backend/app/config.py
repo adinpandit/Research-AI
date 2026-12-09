@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
 
-    API_V1_PREFIX: str = "/api/v1"
+    API_PREFIX: str = "/api"
 
     LOG_LEVEL: str = "INFO"
 
@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = "gpt-4.1-mini"
     OPENAI_TEMPERATURE: float = 0.2
     OPENAI_MAX_OUTPUT_TOKENS: int = 3000
-    OPENAI_TIMEOUT: int = 60
+    OPENAI_TIMEOUT: int = 120
 
     TAVILY_API_KEY: str = ""
 

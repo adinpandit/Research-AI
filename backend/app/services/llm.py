@@ -7,12 +7,32 @@ from openai import (
 )
 
 from app.config import settings
+from app.core.logging import get_logger
 from app.schemas.research import ResearchBrief
 from app.prompts.research import (
     RESEARCH_SYSTEM_PROMPT,
     build_research_prompt,
 )
 
+from app.schemas.research import EvidenceExtraction
+from app.prompts.evidence import (
+    EVIDENCE_SYSTEM_PROMPT,
+    build_evidence_prompt,
+)
+
+from app.schemas.research import (
+    ClaimGroupingExtraction,
+    FactCheckExtraction,
+)
+
+from app.prompts.fact_check import (
+    CLAIM_MATCHING_SYSTEM_PROMPT,
+    FACT_CHECK_SYSTEM_PROMPT,
+    build_claim_matching_prompt,
+    build_fact_check_prompt,
+)
+
+logger = get_logger(__name__)
 
 class LLMError(Exception):
     """Base exception for LLM-related errors."""
@@ -145,5 +165,207 @@ class OpenAIService:
         }
 
     async def close(self):
-
         await self.client.close()
+
+
+    async def extract_evidence(
+        self,
+        title: str,
+        url: str,
+        content: str,
+    ) -> dict:
+
+        prompt = build_evidence_prompt(
+            title=title,
+            url=url,
+            content=content,
+        )
+
+        try:
+
+            response = await self.client.responses.parse(
+                model=settings.OPENAI_MODEL,
+                instructions=EVIDENCE_SYSTEM_PROMPT,
+                input=prompt,
+                text_format=EvidenceExtraction,
+                max_output_tokens=settings.OPENAI_MAX_OUTPUT_TOKENS,
+                temperature=settings.OPENAI_TEMPERATURE,
+            )
+
+            extraction = response.output_parsed
+
+            if extraction is None:
+                raise LLMIncompleteError(
+                    "The model did not return structured evidence."
+                )
+
+            usage = response.usage
+
+            return {
+                "extraction": extraction,
+                "input_tokens": usage.input_tokens if usage else 0,
+                "output_tokens": usage.output_tokens if usage else 0,
+                "total_tokens": (
+                    usage.total_tokens if usage else 0
+                ),
+            }
+
+        except APITimeoutError as exc:
+
+            logger.warning(
+                "Evidence extraction timed out (%s).",
+                type(exc).__name__,
+            )
+
+            raise LLMTimeoutError(
+                "Evidence extraction timed out."
+            ) from exc
+
+        except LLMError:
+            raise
+
+        except Exception as exc:
+            raise LLMProviderError(
+                "Evidence extraction failed."
+            ) from exc
+
+        async def close(self):
+            await self.client.close()
+
+
+    async def group_claims(
+    self,
+    claims: list[dict],
+    )  -> dict:
+
+        prompt = build_claim_matching_prompt(
+            claims=claims,
+        )
+
+        try:
+
+            response = await self.client.responses.parse(
+                model=settings.OPENAI_MODEL,
+                instructions=CLAIM_MATCHING_SYSTEM_PROMPT,
+                input=prompt,
+                text_format=ClaimGroupingExtraction,
+                max_output_tokens=max(
+                    settings.OPENAI_MAX_OUTPUT_TOKENS,
+                    16384,
+                ),
+                temperature=settings.OPENAI_TEMPERATURE,
+            )
+
+            extraction = response.output_parsed
+
+            if extraction is None:
+
+                raise LLMIncompleteError(
+                    "The model did not return claim groups."
+                )
+
+            usage = response.usage
+
+            return {
+                "extraction": extraction,
+                "input_tokens": usage.input_tokens if usage else 0,
+                "output_tokens": usage.output_tokens if usage else 0,
+                "total_tokens": usage.total_tokens if usage else 0,
+            }
+
+        except APITimeoutError as exc:
+
+            logger.warning(
+                "Cross-source claim matching timed out (%s).",
+                type(exc).__name__,
+            )
+
+            raise LLMTimeoutError(
+                "Cross-source claim matching timed out."
+            ) from exc
+
+        except LLMError:
+            raise
+
+        except Exception as exc:
+
+            logger.exception(
+                "Cross-source claim matching failed (%s).",
+                type(exc).__name__,
+            )
+
+            raise LLMProviderError(
+                "Cross-source claim matching failed."
+            ) from exc
+
+        async def close(self):
+            await self.client.close()
+
+
+    async def check_facts(
+    self,
+    groups: list[dict],
+    ) -> dict:
+
+        prompt = build_fact_check_prompt(
+            groups=groups,
+        )
+
+        try:
+
+            response = await self.client.responses.parse(
+                model=settings.OPENAI_MODEL,
+                instructions=FACT_CHECK_SYSTEM_PROMPT,
+                input=prompt,
+                text_format=FactCheckExtraction,
+                max_output_tokens=max(
+                    settings.OPENAI_MAX_OUTPUT_TOKENS,
+                    16384,
+                ),
+                temperature=settings.OPENAI_TEMPERATURE,
+            )
+
+            extraction = response.output_parsed
+
+            if extraction is None:
+
+                raise LLMIncompleteError(
+                    "The model did not return fact-check results."
+                )
+
+            usage = response.usage
+
+            return {
+                "extraction": extraction,
+                "input_tokens": usage.input_tokens if usage else 0,
+                "output_tokens": usage.output_tokens if usage else 0,
+                "total_tokens": usage.total_tokens if usage else 0,
+            }
+
+        except APITimeoutError as exc:
+
+            logger.warning(
+                "Fact checking timed out (%s).",
+                type(exc).__name__,
+            )
+
+            raise LLMTimeoutError(
+                "Fact checking timed out."
+            ) from exc
+
+        except LLMError:
+            raise
+
+        except Exception as exc:
+
+            logger.exception(
+                "Fact checking failed (%s).",
+                type(exc).__name__,
+            )
+
+            raise LLMProviderError(
+                "Fact checking failed."
+            ) from exc
+
+        async def close(self):
+            await self.client.close()

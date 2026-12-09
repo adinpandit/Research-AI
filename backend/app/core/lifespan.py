@@ -4,79 +4,137 @@ from fastapi import FastAPI
 from redis.asyncio import Redis
 
 from app.config import settings
-
 from app.db.connection import create_db_pool
 
 from app.services.llm import OpenAIService
-from app.services.research import ResearchService
 from app.services.tavily import TavilyService
+from app.services.research import ResearchService
+from app.services.evidence import EvidenceAnalystService
+from app.services.fact_checker import FactCheckerService
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
+    # --------------------------------------------------
+    # 1. Initialize PostgreSQL connection pool
+    # --------------------------------------------------
+
     db_pool = create_db_pool()
-    redis_client = None
+
+    db_pool.open(wait=False)
+
+    app.state.db_pool = db_pool
+
+    # --------------------------------------------------
+    # 2. Initialize Redis
+    # --------------------------------------------------
+
+    redis_client = Redis.from_url(
+        settings.REDIS_URL,
+        decode_responses=True,
+    )
+
+    app.state.redis = redis_client
+
+    # --------------------------------------------------
+    # 3. Initialize external services
+    # --------------------------------------------------
 
     llm_service = None
     tavily_service = None
 
-    try:
+    research_service = None
+    evidence_service = None
+    fact_checker_service = None
 
-        # PostgreSQL
+    if settings.OPENAI_API_KEY:
 
-        db_pool.open(wait=False)
+        llm_service = OpenAIService()
 
-        app.state.db_pool = db_pool
+    if settings.TAVILY_API_KEY:
 
-        # Redis
+        tavily_service = TavilyService()
 
-        redis_client = Redis.from_url(
-            settings.REDIS_URL,
-            decode_responses=True,
+    # --------------------------------------------------
+    # 4. Initialize Research Service
+    # --------------------------------------------------
+
+    if llm_service:
+
+        research_service = ResearchService(
+            llm_service=llm_service,
+            tavily_service=tavily_service,
         )
 
-        app.state.redis = redis_client
+    # --------------------------------------------------
+    # 5. Initialize Evidence Analyst
+    # --------------------------------------------------
 
-        # OpenAI
+    if llm_service:
 
-        if settings.OPENAI_API_KEY:
+        evidence_service = EvidenceAnalystService(
+            llm_service=llm_service,
+        )
 
-            llm_service = OpenAIService()
+    # --------------------------------------------------
+    # 6. Initialize Fact Checker
+    # --------------------------------------------------
 
-        # Tavily
+    if llm_service:
 
-        if settings.TAVILY_API_KEY:
+        fact_checker_service = FactCheckerService(
+            llm_service=llm_service,
+        )
 
-            tavily_service = TavilyService()
+    # --------------------------------------------------
+    # 7. Store services in application state
+    # --------------------------------------------------
 
-        # Research service
+    app.state.llm_service = llm_service
 
-        if llm_service:
+    app.state.tavily_service = tavily_service
 
-            app.state.research_service = ResearchService(
-                llm_service=llm_service,
-                tavily_service=tavily_service,
-            )
+    app.state.research_service = research_service
 
-        else:
+    app.state.evidence_service = evidence_service
 
-            app.state.research_service = None
+    app.state.fact_checker_service = fact_checker_service
+
+    # --------------------------------------------------
+    # 8. Start application
+    # --------------------------------------------------
+
+    try:
 
         yield
 
+    # --------------------------------------------------
+    # 9. Cleanup resources during shutdown
+    # --------------------------------------------------
+
     finally:
 
-        if redis_client:
+        try:
 
-            await redis_client.aclose()
+            if tavily_service:
 
-        if tavily_service:
+                await tavily_service.close()
 
-            await tavily_service.close()
+        finally:
 
-        if llm_service:
+            try:
 
-            await llm_service.close()
+                if llm_service:
 
-        db_pool.close()
+                    await llm_service.close()
+
+            finally:
+
+                try:
+
+                    await redis_client.aclose()
+
+                finally:
+
+                    db_pool.close()

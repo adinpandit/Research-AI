@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 from uuid import UUID
+from typing import Literal
 
 class ResearchBrief(BaseModel):
     title: str
@@ -141,3 +142,130 @@ class PersistedResearchSourcesResult(BaseModel):
     total_sources: int
     successful_extractions: int
     failed_extractions: int
+
+class ExtractedClaim(BaseModel):
+
+    claim: str = Field(
+        min_length=15,
+        max_length=2000,
+    )
+
+    category: Literal[
+        "fact",
+        "statistic",
+        "opinion",
+        "prediction",
+        "definition",
+    ]
+
+    evidence_quote: str = Field(
+        min_length=10,
+        max_length=3000,
+    )
+
+    evidence_type: Literal[
+        "direct_quote",
+        "statistic",
+        "paraphrase",
+    ]
+
+    confidence: float = Field(
+        ge=0,
+        le=1,
+    )
+
+    importance: int = Field(
+        default=3,
+        ge=1,
+        le=5,
+    )
+
+
+class EvidenceExtraction(BaseModel):
+    claims: list[ExtractedClaim] = Field(
+        default_factory=list,
+        max_length=30,
+    )
+
+class ResearchClaimResponse(BaseModel):
+    id: UUID
+    research_job_id: UUID
+    source_id: UUID
+    claim: str
+    category: str
+    confidence: float
+    importance: int
+
+class ResearchEvidenceResponse(BaseModel):
+    id: UUID
+    claim_id: UUID
+    quote: str
+    evidence_type: str
+
+class ResearchEvidenceResult(BaseModel):
+    job_id: UUID
+    total_sources_analyzed: int
+    total_claims_extracted: int
+    total_claims_saved: int
+    claims: list[dict]
+
+class ClaimGroupItem(BaseModel):
+    canonical_claim: str = Field(
+        min_length=15,
+        max_length=2000,
+    )
+    claim_ids: list[UUID] = Field(
+        min_length=2,
+        max_length=100,
+    )
+
+class ClaimGroupingExtraction(BaseModel):
+
+    groups: list[ClaimGroupItem] = Field(
+        default_factory=list,
+        max_length=100,
+    )
+
+
+class FactCheckItem(BaseModel):
+    group_id: UUID
+    verdict: Literal[
+        "supported",
+        "contradicted",
+        "insufficient_evidence",
+    ]
+    explanation: str = Field(
+        min_length=10,
+        max_length=3000,
+    )
+    confidence: float = Field(
+        ge=0,
+        le=1,
+    )
+    supporting_source_ids: list[UUID] = Field(
+        default_factory=list,
+        max_length=100,
+    )
+    contradicting_source_ids: list[UUID] = Field(
+        default_factory=list,
+        max_length=100,
+    )
+    missing_information: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+    )
+
+class FactCheckExtraction(BaseModel):
+
+    checks: list[FactCheckItem] = Field(
+        default_factory=list,
+        max_length=100,
+    )
+
+class ResearchFactCheckResult(BaseModel):
+    job_id: UUID
+    total_claim_groups: int
+    supported_claims: int
+    contradicted_claims: int
+    insufficient_evidence_claims: int
+    fact_checks: list[dict]

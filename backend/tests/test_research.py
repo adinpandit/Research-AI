@@ -121,7 +121,7 @@ def test_generate_research_brief(fake_research_service):
         with TestClient(app) as client:
 
             response = client.post(
-                "/api/v1/research/brief",
+                "/api/research/brief",
                 json={
                     "query": "Research AI agents in software engineering",
                     "depth": 2,
@@ -150,7 +150,7 @@ def test_research_query_too_short():
     with TestClient(app) as client:
 
         response = client.post(
-            "/api/v1/research/brief",
+            "/api/research/brief",
             json={
                 "query": "AI",
                 "depth": 2,
@@ -165,7 +165,7 @@ def test_research_invalid_depth():
     with TestClient(app) as client:
 
         response = client.post(
-            "/api/v1/research/brief",
+            "/api/research/brief",
             json={
                 "query": "Research AI agents in software engineering",
                 "depth": 10,
@@ -193,7 +193,7 @@ def test_research_service_unavailable():
         with TestClient(app) as client:
 
             response = client.post(
-                "/api/v1/research/brief",
+                "/api/research/brief",
                 json={
                     "query": "Research AI agents in software engineering",
                     "depth": 2,
@@ -218,7 +218,7 @@ def test_search_research(fake_research_service):
         with TestClient(app) as client:
 
             response = client.post(
-                "/api/v1/research/search",
+                "/api/research/search",
                 json={
                     "query": "Research AI agents in software engineering",
                     "depth": 3,
@@ -252,7 +252,7 @@ def test_extract_research_sources(fake_research_service):
         with TestClient(app) as client:
 
             response = client.post(
-                "/api/v1/research/extract",
+                "/api/research/extract",
                 json={
                     "query": "Research AI agents in software engineering",
                     "depth": 3,
@@ -294,7 +294,7 @@ def test_extract_invalid_max_sources():
     with TestClient(app) as client:
 
         response = client.post(
-            "/api/v1/research/extract",
+            "/api/research/extract",
             json={
                 "query": "Research AI agents in software engineering",
                 "depth": 3,
@@ -312,7 +312,7 @@ def test_extract_invalid_depth():
     with TestClient(app) as client:
 
         response = client.post(
-            "/api/v1/research/extract",
+            "/api/research/extract",
             json={
                 "query": "Research AI agents in software engineering",
                 "depth": 3,

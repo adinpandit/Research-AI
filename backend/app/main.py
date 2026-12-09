@@ -8,6 +8,14 @@ from app.api.routes.health import router as health_router
 from app.api.routes.research import router as research_router
 from app.api.routes.research_jobs import router as research_jobs_router
 
+from app.api.routes.research_evidence import (
+    router as research_evidence_router,
+)
+
+from app.api.routes.research_fact_checks import (
+    router as research_fact_checks_router,
+)
+
 setup_logging()
 
 app = FastAPI(
@@ -21,12 +29,22 @@ app.include_router(health_router)
 
 app.include_router(
     research_router,
-    prefix=settings.API_V1_PREFIX,
+    prefix=settings.API_PREFIX,
 )
 
 app.include_router(
     research_jobs_router,
-    prefix=settings.API_V1_PREFIX,
+    prefix=settings.API_PREFIX,
+)
+
+app.include_router(
+    research_evidence_router,
+    prefix=settings.API_PREFIX,
+)
+
+app.include_router(
+    research_fact_checks_router,
+    prefix=settings.API_PREFIX,
 )
 
 @app.get("/")
