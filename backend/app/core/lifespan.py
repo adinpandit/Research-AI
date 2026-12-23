@@ -12,6 +12,9 @@ from app.services.research import ResearchService
 from app.services.evidence import EvidenceAnalystService
 from app.services.fact_checker import FactCheckerService
 
+from app.services.quality_evaluator import ResearchQualityEvaluatorService
+
+from app.services.research_iterations import ResearchIterationService
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -47,6 +50,8 @@ async def lifespan(app: FastAPI):
     research_service = None
     evidence_service = None
     fact_checker_service = None
+    quality_service = None
+    iteration_service = None
 
     if settings.OPENAI_API_KEY:
 
@@ -87,6 +92,24 @@ async def lifespan(app: FastAPI):
             llm_service=llm_service,
         )
 
+    if llm_service:
+        quality_service = ResearchQualityEvaluatorService(
+            llm_service=llm_service
+        )
+
+    if (
+    research_service
+    and evidence_service
+    and fact_checker_service
+    and quality_service
+    ):
+        iteration_service = ResearchIterationService(
+            db_pool=db_pool,
+            research_service=research_service,
+            evidence_service=evidence_service,
+            fact_checker_service=fact_checker_service,
+            quality_service=quality_service,
+        )
     # --------------------------------------------------
     # 7. Store services in application state
     # --------------------------------------------------
@@ -101,6 +124,9 @@ async def lifespan(app: FastAPI):
 
     app.state.fact_checker_service = fact_checker_service
 
+    app.state.quality_service = quality_service
+
+    app.state.iteration_service = iteration_service
     # --------------------------------------------------
     # 8. Start application
     # --------------------------------------------------

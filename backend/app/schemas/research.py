@@ -269,3 +269,74 @@ class ResearchFactCheckResult(BaseModel):
     contradicted_claims: int
     insufficient_evidence_claims: int
     fact_checks: list[dict]
+
+class QualityEvaluationExtraction(BaseModel):
+    overall_score: int = Field(ge=0, le=100)
+    source_coverage_score: int = Field(ge=0, le=100)
+    evidence_sufficiency_score: int = Field(ge=0, le=100)
+    question_coverage_score: int = Field(ge=0, le=100)
+    unresolved_contradictions: int = Field(ge=0)
+    decision: Literal[
+        "ready_for_report",
+        "needs_more_research",
+    ]
+    summary: str = Field(
+        min_length=20,
+        max_length=3000,
+    )
+    unanswered_questions: list[str] = Field(
+        default_factory=list,
+        max_length=30,
+    )
+    research_gaps: list[str] = Field(
+        default_factory=list,
+        max_length=30,
+    )
+    recommended_queries: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+    )
+
+class ResearchQualityResult(BaseModel):
+    job_id: UUID
+    iteration: int
+    overall_score: int
+    source_coverage_score: int
+    evidence_sufficiency_score: int
+    question_coverage_score: int
+    unresolved_contradictions: int
+    decision: Literal[
+        "ready_for_report",
+        "needs_more_research",
+    ]
+    summary: str
+    unanswered_questions: list[str]
+    research_gaps: list[str]
+    recommended_queries: list[str]
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+
+class ResearchIterationResult(BaseModel):
+    job_id: UUID
+
+    initial_decision: Literal[
+        "ready_for_report",
+        "needs_more_research",
+    ]
+
+    final_decision: Literal[
+        "ready_for_report",
+        "needs_more_research",
+    ]
+
+    iterations_completed: int
+    max_additional_iterations: int
+
+    stopped_reason: str
+
+    quality_evaluations: list[dict] = Field(default_factory=list)
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0

@@ -67,10 +67,12 @@ class FactCheckerService:
 
         for matched_group in matched_groups:
 
-            group_claim_ids = [
-                str(claim_id)
-                for claim_id in matched_group.claim_ids
-            ]
+            group_claim_ids = list(
+                dict.fromkeys(
+                    str(claim_id)
+                    for claim_id in matched_group.claim_ids
+                )
+            )
 
             # Reject unknown claim IDs.
 
@@ -140,6 +142,8 @@ class FactCheckerService:
 
             if claim_id in assigned_claim_ids:
                 continue
+
+            assigned_claim_ids.add(claim_id)
 
             group_id = uuid4()
 

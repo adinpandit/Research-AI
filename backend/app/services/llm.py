@@ -1,3 +1,5 @@
+from pydantic import ValidationError
+
 from openai import (
     AsyncOpenAI,
     APIConnectionError,
@@ -31,6 +33,13 @@ from app.prompts.fact_check import (
     build_claim_matching_prompt,
     build_fact_check_prompt,
 )
+
+from app.prompts.quality import (
+    QUALITY_EVALUATION_SYSTEM_PROMPT,
+    build_quality_evaluation_prompt,
+)
+
+from app.schemas.research import QualityEvaluationExtraction
 
 logger = get_logger(__name__)
 
@@ -188,7 +197,10 @@ class OpenAIService:
                 instructions=EVIDENCE_SYSTEM_PROMPT,
                 input=prompt,
                 text_format=EvidenceExtraction,
-                max_output_tokens=settings.OPENAI_MAX_OUTPUT_TOKENS,
+                max_output_tokens=max(
+                    settings.OPENAI_MAX_OUTPUT_TOKENS,
+                    16384,
+                ),
                 temperature=settings.OPENAI_TEMPERATURE,
             )
 
@@ -213,18 +225,62 @@ class OpenAIService:
         except APITimeoutError as exc:
 
             logger.warning(
-                "Evidence extraction timed out (%s).",
+                "Evidence extraction timed out (%s) for url=%s.",
                 type(exc).__name__,
+                url,
             )
 
             raise LLMTimeoutError(
                 "Evidence extraction timed out."
             ) from exc
 
+        except RateLimitError as exc:
+
+            logger.warning(
+                "Evidence extraction hit rate limit (%s) for url=%s.",
+                type(exc).__name__,
+                url,
+            )
+
+            raise LLMRateLimitError(
+                "The LLM provider rate limit was reached."
+            ) from exc
+
+        except APIConnectionError as exc:
+
+            logger.warning(
+                "Evidence extraction connection failed (%s) for url=%s.",
+                type(exc).__name__,
+                url,
+            )
+
+            raise LLMConnectionError(
+                "Could not connect to the LLM provider."
+            ) from exc
+
+        except ValidationError as exc:
+
+            logger.exception(
+                "Evidence extraction returned malformed structured output (%s) for url=%s.",
+                type(exc).__name__,
+                url,
+            )
+
+            raise LLMIncompleteError(
+                "The model returned malformed structured evidence."
+            ) from exc
+
         except LLMError:
             raise
 
         except Exception as exc:
+
+            logger.exception(
+                "Evidence extraction failed (%s) for url=%s.",
+                type(exc).__name__,
+                url,
+            )
+
             raise LLMProviderError(
                 "Evidence extraction failed."
             ) from exc
@@ -365,6 +421,63 @@ class OpenAIService:
 
             raise LLMProviderError(
                 "Fact checking failed."
+            ) from exc
+
+        async def close(self):
+            await self.client.close()
+
+    async def evaluate_research_quality(
+    self,
+    query: str,
+    research_brief: dict,
+    sources: list[dict],
+    claims: list[dict],
+    fact_checks: list[dict],
+    ) -> dict:
+
+        prompt = build_quality_evaluation_prompt(
+            query=query,
+            research_brief=research_brief,
+            sources=sources,
+            claims=claims,
+            fact_checks=fact_checks,
+        )
+
+        try:
+            response = await self.client.responses.parse(
+                model=settings.OPENAI_MODEL,
+                instructions=QUALITY_EVALUATION_SYSTEM_PROMPT,
+                input=prompt,
+                text_format=QualityEvaluationExtraction,
+                max_output_tokens=settings.OPENAI_MAX_OUTPUT_TOKENS,
+                temperature=settings.OPENAI_TEMPERATURE,
+            )
+
+            extraction = response.output_parsed
+
+            if extraction is None:
+                raise LLMIncompleteError(
+                    "The model did not return a quality evaluation."
+                )
+
+            usage = response.usage
+
+            input_tokens = usage.input_tokens if usage else 0
+            output_tokens = usage.output_tokens if usage else 0
+
+            return {
+                "extraction": extraction,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "total_tokens": input_tokens + output_tokens,
+            }
+
+        except LLMError:
+            raise
+
+        except Exception as exc:
+            raise LLMProviderError(
+                "Research quality evaluation failed."
             ) from exc
 
         async def close(self):

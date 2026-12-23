@@ -21,6 +21,7 @@ from app.services.research_jobs import (
     create_research_job,
     get_research_job,
     get_user_research_jobs,
+    update_research_job_iteration,
     update_research_job_status,
 )
 
@@ -248,3 +249,32 @@ def test_update_research_job_status(pool):
     assert updated_job["status"] == "running"
 
     assert updated_job["id"] == job["id"]
+
+
+def test_update_research_job_iteration(pool):
+
+    email = f"{uuid4()}@example.com"
+
+    user = create_user(
+        pool,
+        email,
+    )
+
+    job = create_research_job(
+        pool=pool,
+        user_id=user["id"],
+        query="Research autonomous AI agents",
+    )
+
+    updated_job = update_research_job_iteration(
+        pool,
+        job["id"],
+        2,
+    )
+
+    assert updated_job is not None
+    assert updated_job["id"] == job["id"]
+    assert updated_job["iteration"] == 2
+
+    with pytest.raises(ValueError):
+        update_research_job_iteration(pool, job["id"], -1)

@@ -519,3 +519,64 @@ def test_fact_check_endpoint_returns_504_on_timeout(monkeypatch):
     assert response.json()["detail"] == (
         "Cross-source claim matching timed out."
     )
+
+
+@pytest.mark.asyncio
+async def test_deduplicate_claim_ids_within_matched_group():
+
+    source_a = uuid4()
+    source_b = uuid4()
+
+    claim_a = make_claim(source_a)
+    claim_b = make_claim(source_b)
+
+    llm_service = SimpleNamespace(
+        group_claims=AsyncMock(
+            return_value={
+                "extraction": SimpleNamespace(
+                    groups=[
+                        SimpleNamespace(
+                            canonical_claim="Global AI market value in 2024.",
+                            claim_ids=[
+                                claim_a["id"],
+                                claim_b["id"],
+                                claim_a["id"],
+                            ],
+                        )
+                    ]
+                ),
+                "input_tokens": 50,
+                "output_tokens": 25,
+                "total_tokens": 75,
+            }
+        ),
+        check_facts=AsyncMock(
+            side_effect=lambda groups: {
+                "extraction": SimpleNamespace(
+                    checks=[
+                        SimpleNamespace(
+                            group_id=group["group_id"],
+                            verdict="supported",
+                            explanation="Both sources support the claim.",
+                            confidence=0.9,
+                            supporting_source_ids=[source_a, source_b],
+                            contradicting_source_ids=[],
+                            missing_information=[],
+                        )
+                        for group in groups
+                    ]
+                ),
+                "input_tokens": 50,
+                "output_tokens": 25,
+                "total_tokens": 75,
+            }
+        ),
+    )
+
+    service = FactCheckerService(llm_service)
+
+    result = await service.check_claims([claim_a, claim_b])
+
+    assert len(result["groups"]) == 1
+    assert result["groups"][0]["claim_ids"] == [claim_a["id"], claim_b["id"]]
+    assert len(result["groups"][0]["claims"]) == 2

@@ -117,3 +117,25 @@ def update_research_job_status(
             )
 
             return cur.fetchone()
+
+
+def update_research_job_iteration(
+    pool: ConnectionPool,
+    job_id,
+    iteration: int,
+) -> dict | None:
+
+    with pool.connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE research_jobs
+                SET iteration = %s,
+                    updated_at = NOW()
+                WHERE id = %s
+                RETURNING *
+                """,
+                (iteration, job_id),
+            )
+
+            return cur.fetchone()

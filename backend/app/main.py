@@ -16,6 +16,14 @@ from app.api.routes.research_fact_checks import (
     router as research_fact_checks_router,
 )
 
+from app.api.routes.research_quality import (
+    router as research_quality_router,
+)
+
+from app.api.routes.research_iterations import (
+    router as research_iterations_router,
+)
+
 setup_logging()
 
 app = FastAPI(
@@ -44,6 +52,16 @@ app.include_router(
 
 app.include_router(
     research_fact_checks_router,
+    prefix=settings.API_PREFIX,
+)
+
+app.include_router(
+    research_quality_router,
+    prefix=settings.API_PREFIX,
+)
+
+app.include_router(
+    research_iterations_router,
     prefix=settings.API_PREFIX,
 )
 
