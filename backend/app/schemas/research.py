@@ -337,6 +337,8 @@ class ResearchIterationResult(BaseModel):
 
     quality_evaluations: list[dict] = Field(default_factory=list)
 
+    token_usage_by_stage: dict[str, dict[str, int]] = Field(default_factory=dict)
+
     input_tokens: int = 0
     output_tokens: int = 0
     total_tokens: int = 0

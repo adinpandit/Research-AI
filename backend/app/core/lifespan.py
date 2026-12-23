@@ -12,7 +12,7 @@ from app.services.research import ResearchService
 from app.services.evidence import EvidenceAnalystService
 from app.services.fact_checker import FactCheckerService
 
-from app.services.quality_evaluator import ResearchQualityEvaluatorService
+from app.services.research_quality_eval import ResearchQualityEvaluatorService
 
 from app.services.research_iterations import ResearchIterationService
 

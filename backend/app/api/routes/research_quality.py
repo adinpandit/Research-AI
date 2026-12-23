@@ -28,7 +28,17 @@ async def evaluate_research_job(
 
     pool = request.app.state.db_pool
 
-    quality_service = request.app.state.quality_service
+    quality_service = getattr(
+        request.app.state,
+        "quality_service",
+        None,
+    )
+
+    if quality_service is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Research quality evaluator service is unavailable.",
+        )
 
     job = await run_in_threadpool(
         get_research_job,

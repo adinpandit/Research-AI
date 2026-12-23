@@ -125,6 +125,11 @@ def update_research_job_iteration(
     iteration: int,
 ) -> dict | None:
 
+    if iteration < 0:
+        raise ValueError(
+            f"Invalid research job iteration: {iteration}"
+        )
+
     with pool.connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
